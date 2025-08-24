@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MicroPOS - نظام حسابات مصغر</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>MicroPOS - نظام حسابات مصغر</h1>
+    <div class="header-actions">
+      <button id="btnBackupExport" class="btn btn-outline">تصدير نسخة احتياطية</button>
+      <label for="backupFile" class="btn btn-outline">استيراد نسخة</label>
+      <input type="file" id="backupFile" accept=".json" hidden />
+      <button id="btnSettings" class="btn">الإعدادات</button>
+      <span class="version">v1.0</span>
+    </div>
+  </header>
+
+  <section id="loginView" class="card">
+    <h2>تسجيل الدخول</h2>
+    <div class="grid-2">
+      <div>
+        <label>اسم المستخدم</label>
+        <input id="loginUser" placeholder="مثال: admin" />
+      </div>
+      <div>
+        <label>كلمة المرور</label>
+        <input id="loginPass" type="password" placeholder="مثال: admin123" />
+      </div>
+    </div>
+    <div class="row">
+      <button id="btnLogin" class="btn btn-success">دخول</button>
+      <span class="muted">المستخدم الإفتراضي: admin - كلمة المرور: admin123</span>
+    </div>
+  </section>
+
+  <nav id="tabs" class="tabs" hidden>
+    <button data-tab="dashboard" class="active">اللوحة</button>
+    <button data-tab="products">المخزون</button>
+    <button data-tab="customers">العملاء</button>
+    <button data-tab="suppliers">الموردون</button>
+    <button data-tab="sales">فواتير البيع</button>
+    <button data-tab="purchases">فواتير الشراء</button>
+    <button data-tab="payments">الصندوق والدفعات</button>
+    <button data-tab="expenses">المصروفات</button>
+    <button data-tab="reports">التقارير</button>
+  </nav>
+
+  <main id="views" hidden>
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view active">
+      <div class="cards-grid">
+        <div class="card">
+          <h3>نظرة سريعة</h3>
+          <ul class="stats">
+            <li>إجمالي المبيعات (اليوم): <strong id="statSalesToday">0</strong> ₪</li>
+            <li>إجمالي المشتريات (اليوم): <strong id="statPurchToday">0</strong> ₪</li>
+            <li>رصيد الصندوق: <strong id="statCash">0</strong> ₪</li>
+            <li>تنبيهات المخزون المنخفض: <strong id="statLowStock">0</strong></li>
+          </ul>
+          <button id="btnPrintDashboard" class="btn btn-outline">تصدير PDF (الطباعة)</button>
+        </div>
+        <div class="card">
+          <h3>تنبيهات المخزون المنخفض</h3>
+          <div id="lowStockList" class="table-responsive"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Products -->
+    <section id="view-products" class="view">
+      <div class="card">
+        <h3>إدارة المخزون</h3>
+        <form id="productForm" class="grid-4">
+          <input type="hidden" id="productId" />
+          <div>
+            <label>الفئة</label>
+            <input id="productCategory" placeholder="مثال: مواد غذائية" required />
+          </div>
+          <div>
+            <label>المنتج</label>
+            <input id="productName" placeholder="اسم المنتج" required />
+          </div>
+          <div>
+            <label>السعر</label>
+            <input id="productPrice" type="number" step="0.01" min="0" placeholder="0.00" required />
+          </div>
+          <div>
+            <label>الكمية</label>
+            <input id="productQty" type="number" min="0" placeholder="0" required />
+          </div>
+          <div>
+            <label>حد التنبيه</label>
+            <input id="productMin" type="number" min="0" placeholder="5" />
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-success">حفظ</button>
+            <button type="button" id="resetProductForm" class="btn btn-warning">تفريغ</button>
+          </div>
+        </form>
+
+        <div class="row">
+          <input id="searchProducts" placeholder="بحث..." />
+          <button id="btnExportProducts" class="btn btn-outline">تصدير CSV</button>
+        </div>
+
+        <div id="productsTable" class="table-responsive"></div>
+      </div>
+    </section>
+
+    <!-- Customers -->
+    <section id="view-customers" class="view">
+      <div class="card">
+        <h3>العملاء</h3>
+        <form id="customerForm" class="grid-3">
+          <input type="hidden" id="customerId" />
+          <div><label>الاسم</label><input id="customerName" required /></div>
+          <div><label>الهاتف</label><input id="customerPhone" /></div>
+          <div><label>العنوان</label><input id="customerAddr" /></div>
+          <div class="row">
+            <button type="submit" class="btn btn-success">حفظ</button>
+            <button type="button" id="resetCustomerForm" class="btn btn-warning">تفريغ</button>
+          </div>
+        </form>
+        <div id="customersTable" class="table-responsive"></div>
+      </div>
+    </section>
+
+    <!-- Suppliers -->
+    <section id="view-suppliers" class="view">
+      <div class="card">
+        <h3>الموردون</h3>
+        <form id="supplierForm" class="grid-3">
+          <input type="hidden" id="supplierId" />
+          <div><label>الاسم</label><input id="supplierName" required /></div>
+          <div><label>الهاتف</label><input id="supplierPhone" /></div>
+          <div><label>العنوان</label><input id="supplierAddr" /></div>
+          <div class="row">
+            <button type="submit" class="btn btn-success">حفظ</button>
+            <button type="button" id="resetSupplierForm" class="btn btn-warning">تفريغ</button>
+          </div>
+        </form>
+        <div id="suppliersTable" class="table-responsive"></div>
+      </div>
+    </section>
+
+    <!-- Sales -->
+    <section id="view-sales" class="view">
+      <div class="card">
+        <h3>فواتير البيع</h3>
+        <form id="salesForm" class="invoice">
+          <div class="grid-4">
+            <div>
+              <label>العميل</label>
+              <select id="salesCustomer"></select>
+            </div>
+            <div>
+              <label>تاريخ الفاتورة</label>
+              <input id="salesDate" type="date" />
+            </div>
+            <div>
+              <label>الضريبة %</label>
+              <input id="salesTax" type="number" min="0" value="0" />
+            </div>
+            <div>
+              <label>الحساب السابق للعميل</label>
+              <input id="salesPrevBalance" disabled />
+            </div>
+          </div>
+          <div class="row">
+            <label>إضافة منتج</label>
+            <select id="salesProduct"></select>
+            <input id="salesQty" type="number" min="1" placeholder="الكمية" />
+            <input id="salesPrice" type="number" min="0" step="0.01" placeholder="السعر" />
+            <button type="button" id="addSalesItem" class="btn btn-outline">إضافة</button>
+          </div>
+          <div id="salesItemsTable" class="table-responsive"></div>
+          <div class="totals">
+            <div>الإجمالي قبل الضريبة: <strong id="salesSub">0</strong> ₪</div>
+            <div>الضريبة: <strong id="salesTaxAmt">0</strong> ₪</div>
+            <div>الإجمالي النهائي: <strong id="salesTotal">0</strong> ₪</div>
+          </div>
+          <div class="row">
+            <label>طريقة الدفع</label>
+            <select id="salesPayMethod">
+              <option value="cash">نقدي</option>
+              <option value="credit">آجل</option>
+            </select>
+            <button type="submit" class="btn btn-success">حفظ الفاتورة</button>
+            <button type="button" id="newSalesInvoice" class="btn btn-warning">فاتورة جديدة</button>
+          </div>
+        </form>
+
+        <div class="card">
+          <h4>الفواتير المحفوظة</h4>
+          <div id="salesInvoicesTable" class="table-responsive"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Purchases -->
+    <section id="view-purchases" class="view">
+      <div class="card">
+        <h3>فواتير الشراء</h3>
+        <form id="purchForm" class="invoice">
+          <div class="grid-4">
+            <div>
+              <label>المورد</label>
+              <select id="purchSupplier"></select>
+            </div>
+            <div>
+              <label>تاريخ الفاتورة</label>
+              <input id="purchDate" type="date" />
+            </div>
+            <div>
+              <label>الضريبة %</label>
+              <input id="purchTax" type="number" min="0" value="0" />
+            </div>
+            <div>
+              <label>الحساب السابق للمورد</label>
+              <input id="purchPrevBalance" disabled />
+            </div>
+          </div>
+          <div class="row">
+            <label>إضافة منتج</label>
+            <select id="purchProduct"></select>
+            <input id="purchQty" type="number" min="1" placeholder="الكمية" />
+            <input id="purchPrice" type="number" min="0" step="0.01" placeholder="السعر" />
+            <button type="button" id="addPurchItem" class="btn btn-outline">إضافة</button>
+          </div>
+          <div id="purchItemsTable" class="table-responsive"></div>
+          <div class="totals">
+            <div>الإجمالي قبل الضريبة: <strong id="purchSub">0</strong> ₪</div>
+            <div>الضريبة: <strong id="purchTaxAmt">0</strong> ₪</div>
+            <div>الإجمالي النهائي: <strong id="purchTotal">0</strong> ₪</div>
+          </div>
+          <div class="row">
+            <label>طريقة الدفع</label>
+            <select id="purchPayMethod">
+              <option value="cash">نقدي</option>
+              <option value="credit">آجل</option>
+            </select>
+            <button type="submit" class="btn btn-success">حفظ الفاتورة</button>
+            <button type="button" id="newPurchInvoice" class="btn btn-warning">فاتورة جديدة</button>
+          </div>
+        </form>
+
+        <div class="card">
+          <h4>الفواتير المحفوظة</h4>
+          <div id="purchInvoicesTable" class="table-responsive"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Payments / Cashbox -->
+    <section id="view-payments" class="view">
+      <div class="card">
+        <h3>الصندوق والدفعات</h3>
+        <form id="cashForm" class="grid-4">
+          <div>
+            <label>نوع الحركة</label>
+            <select id="cashType">
+              <option value="in">تحصيل (داخل)</option>
+              <option value="out">سداد/صرف (خارج)</option>
+            </select>
+          </div>
+          <div>
+            <label>الوصف</label>
+            <input id="cashDesc" />
+          </div>
+          <div>
+            <label>المبلغ (₪)</label>
+            <input id="cashAmount" type="number" step="0.01" min="0" />
+          </div>
+          <div>
+            <label>التاريخ</label>
+            <input id="cashDate" type="date" />
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-success">إضافة</button>
+            <button type="button" id="resetCashForm" class="btn btn-warning">تفريغ</button>
+          </div>
+        </form>
+
+        <div id="cashTable" class="table-responsive"></div>
+        <div class="totals">رصيد الصندوق الحالي: <strong id="cashBalance">0</strong> ₪</div>
+      </div>
+    </section>
+
+    <!-- Expenses -->
+    <section id="view-expenses" class="view">
+      <div class="card">
+        <h3>المصروفات</h3>
+        <form id="expForm" class="grid-4">
+          <div>
+            <label>التصنيف</label>
+            <input id="expCat" placeholder="مثال: كهرباء" required />
+          </div>
+          <div>
+            <label>الوصف</label>
+            <input id="expDesc" placeholder="تفاصيل" />
+          </div>
+          <div>
+            <label>المبلغ (₪)</label>
+            <input id="expAmount" type="number" step="0.01" min="0" required />
+          </div>
+          <div>
+            <label>التاريخ</label>
+            <input id="expDate" type="date" />
+          </div>
+          <div class="row">
+            <button type="submit" class="btn btn-success">حفظ</button>
+            <button type="button" id="resetExpForm" class="btn btn-warning">تفريغ</button>
+          </div>
+        </form>
+        <div id="expensesTable" class="table-responsive"></div>
+      </div>
+    </section>
+
+    <!-- Reports -->
+    <section id="view-reports" class="view">
+      <div class="card">
+        <h3>التقارير</h3>
+        <div class="grid-4">
+          <div>
+            <label>نوع التقرير</label>
+            <select id="reportType">
+              <option value="sales">تقارير المبيعات</option>
+              <option value="purchases">تقارير المشتريات</option>
+              <option value="profit">الأرباح والخسائر</option>
+              <option value="stock">حركة المخزون</option>
+              <option value="cashflow">التدفقات النقدية</option>
+              <option value="customer-statement">كشف حساب عميل</option>
+              <option value="supplier-statement">كشف حساب مورد</option>
+            </select>
+          </div>
+          <div>
+            <label>من تاريخ</label>
+            <input id="reportFrom" type="date" />
+          </div>
+          <div>
+            <label>إلى تاريخ</label>
+            <input id="reportTo" type="date" />
+          </div>
+          <div class="row">
+            <button id="btnGenerateReport" class="btn btn-success">توليد التقرير</button>
+            <button id="btnPrintReport" class="btn btn-outline">تصدير PDF (الطباعة)</button>
+          </div>
+        </div>
+        <div id="reportContainer" class="table-responsive"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal" hidden>
+    <div class="modal-content">
+      <p id="confirmText">هل أنت متأكد من الحذف؟</p>
+      <div class="row">
+        <button id="confirmYes" class="btn btn-danger">نعم، حذف</button>
+        <button id="confirmNo" class="btn btn-secondary">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal" hidden>
+    <div class="modal-content">
+      <h3>الإعدادات</h3>
+      <div class="grid-3">
+        <div>
+          <label>اسم المتجر</label>
+          <input id="storeName" placeholder="متجر النور" />
+        </div>
+        <div>
+          <label>العملة</label>
+          <input id="currency" value="₪" />
+        </div>
+        <div>
+          <label>نسبة الضريبة الافتراضية %</label>
+          <input id="defaultTax" type="number" value="0" />
+        </div>
+      </div>
+      <div class="row">
+        <button id="saveSettings" class="btn btn-success">حفظ</button>
+        <button id="closeSettings" class="btn btn-secondary">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
